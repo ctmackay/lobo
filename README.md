@@ -1,6 +1,6 @@
 # Lobo depth lab
 
-[Coding checklist](docs/coding-checklist.md) · [Robot architecture and experiments](docs/jetson-robot-plan.md)
+[Project context and restart guide](CONTEXT.md) · [Coding checklist](docs/coding-checklist.md) · [Robot architecture and experiments](docs/jetson-robot-plan.md)
 
 Run `cargo run` with stable Rust from the repository root. Run `cargo test` to check the [lab reference pixels](docs/jetson-robot-plan.md#1-generate-a-tiny-world), invalid depths and an odd-sized frame. No camera or GPU is required.
 

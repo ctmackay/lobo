@@ -1,6 +1,6 @@
 # Lobo coding checklist
 
-Check off each task after verification. Add the command and a short result here when a milestone is complete. The [robot plan](jetson-robot-plan.md) covers the broader design.
+Check off each task after verification. Add the command and a short result here when a milestone is complete. Refresh [project context](../CONTEXT.md) when the next milestone, hardware or design decisions change. The [robot plan](jetson-robot-plan.md) covers the broader design.
 
 ## Working today
 
