@@ -1,3 +1,5 @@
+pub mod synthetic;
+
 /// Rectified camera model. Focal lengths and principal point are in pixels.
 pub struct Intrinsics {
     pub fx: f32,

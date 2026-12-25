@@ -4,7 +4,7 @@ Lobo is a home robot project for learning Rust, CUDA and robotics by building a 
 
 ## Resume on Ubuntu
 
-**Next task — benchmark the existing sequential Rust point cloud implementation.** Start with the [coding checklist](docs/coding-checklist.md) for the measurements and acceptance criteria. No camera, GPU or running server is needed.
+**Next task — define and round-trip a Protobuf depth frame before connecting two local Zenoh processes.** The [coding checklist](docs/coding-checklist.md) records the sequential benchmark and viewer results. Defer CPU optimization until after messaging. No camera, GPU or running server is needed.
 
 With GitHub SSH access, a C linker and stable Rust supporting edition 2024, run the following on a fresh machine.
 
@@ -21,7 +21,7 @@ For a new coding session, ask “Read CONTEXT.md and docs/coding-checklist.md. C
 
 ## What works today
 
-The repository contains a dependency-free Rust depth lab. [main.rs](src/main.rs) generates two 640 × 480 frames of a box moving across a wall. [lib.rs](src/lib.rs) converts each packed Z16 image into a row-major cloud of four floats per pixel, [X, Y, Z, valid]. Three tests cover reference points, invalid depth and an odd-sized image with a different scale. The lab has been tested on Windows. Ubuntu and hardware integration remain unverified.
+The repository contains a dependency-free Rust depth lab. [synthetic.rs](src/synthetic.rs) generates two 640 × 480 frames of a box moving across a wall. [lib.rs](src/lib.rs) converts each packed Z16 image into a row-major cloud of four floats per pixel, [X, Y, Z, valid]. Three tests cover reference points, invalid depth and an odd-sized image with a different scale. The lab has been tested on Windows. Ubuntu and hardware integration remain unverified.
 
 ### Geometry we've covered
 
@@ -41,11 +41,11 @@ A temporary optimized Windows experiment measured 101 frames per configuration a
 | 4 | 1.597 |
 | 8 | 1.480 |
 
-The harness was never committed and the CPU model was not recorded. Treat these numbers as exploratory. Establish a reproducible baseline before comparing precomputed rays, pooled Rayon workers and their combination. Later, time CUDA kernel execution and end-to-end processing separately.
+The harness was never committed and the CPU model was not recorded. Treat these numbers as exploratory. Use the sequential benchmark in `benches/depth.rs` when comparing precomputed rays, pooled Rayon workers and their combination. Later, time CUDA kernel execution and end-to-end processing separately.
 
 ## Hardware and design direction
 
-The [original robot plan](docs/jetson-robot-plan.md) contains broader experiments. The D435 and Zenoh choices below supersede its OAK and HTTP examples for our next prototypes. Only the sequential lab is implemented.
+The [original robot plan](docs/jetson-robot-plan.md) contains broader experiments. The D435 and Zenoh choices below supersede its OAK and HTTP examples for our next prototypes. The sequential lab, benchmark and offline viewer are implemented.
 
 | Component | Intended role and rationale |
 | --- | --- |

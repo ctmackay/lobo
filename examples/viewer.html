@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lobo · Depth lab</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1300px;background:#09131b;color:#e7f3fa;font:15px system-ui;padding:3vh 4vw}
+header,footer,section{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-size:24px;margin:0}
+small,p{color:#a2baca}small{letter-spacing:2px;font:12px monospace}
+canvas{width:100%;height:58vh;display:block;background:radial-gradient(#152e40,#0a1823);border:1px solid #284050;border-radius:14px;touch-action:none;cursor:crosshair}
+section{padding:16px 0;font:15px monospace}
+button{border:1px solid #466174;color:inherit;background:#152e40;border-radius:7px;padding:10px 16px;cursor:pointer}
+button:hover{border-color:white}#play{background:#6fe1c6;color:#082922;font-weight:bold;width:82px}
+input{accent-color:#6fe1c6;flex:1;min-width:100px}
+#readout{margin-left:auto}#step{font:14px monospace}
+</style>
+<header><div><small>LOBO / SYNTHETIC DEPTH</small><h1>Point cloud explorer</h1></div>
+<button id="reset">Reset view</button></header>
+<p>Drag to rotate · Scroll to zoom · Click a point to follow its pixel</p>
+<canvas aria-label="Orbiting view of depth samples with a ray from the camera to the selected point"></canvas>
+<section><span style="color:#ffb45e">● Box 1 m</span><span style="color:#68cffa">● Wall 2 m</span><output id="readout"></output></section>
+<footer><button id="play">Play</button><input aria-label="Frame" type="range" min="0" value="0"><output id="step"></output></footer>
+<p>Every fifth row and column at 640 × 480. The gap in the wall marks the area hidden from the camera. XYZ is in metres, relative to the camera.</p>
+<script>
+const frames = [/*FRAMES*/];
+const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d');
+const slider = document.querySelector('input'), play = document.querySelector('#play');
+slider.max = frames.length - 1;
+let yaw, pitch, zoom, selected, drag, timer, direction = 1, screenPoints;
+function reset() {
+  yaw = .63; pitch = .28; zoom = 1;
+  selected = frames[0].findIndex(([u,v]) => u===420 && v===240);
+  draw();
+}
+function draw() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const scale = Math.min(w/3.6,h/2.8)*zoom;
+  const c = Math.cos(yaw), s = Math.sin(yaw), a = Math.cos(pitch), b = Math.sin(pitch);
+  function project(x,y,z) {
+    z -= 1.45;
+    const depth = z*c-x*s;
+    return [w/2+scale*(x*c+z*s), h/2+scale*(y*a-depth*b), depth*a+y*b];
+  }
+  ctx.clearRect(0,0,w,h);
+  const index = +slider.value, points = frames[index];
+  screenPoints = points.map(([u,v,x,y,z],i) => [...project(x,y,z),i]);
+  const hit = screenPoints[selected], origin = project(0,0,0);
+  screenPoints.sort((p,q) => q[2]-p[2]);
+  for (const [x,y,,i] of screenPoints) {
+    const near = points[i][4]===1;
+    ctx.fillStyle = near ? '#ffb45e' : '#68cffac0';
+    const r = Math.max(.75,scale*(near?.0045:.005));
+    ctx.fillRect(x-r,y-r,2*r,2*r);
+  }
+  ctx.strokeStyle = '#f8ffff'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(...origin.slice(0,2)); ctx.lineTo(...hit.slice(0,2)); ctx.stroke();
+  ctx.beginPath(); ctx.arc(hit[0],hit[1],7,0,2*Math.PI); ctx.stroke();
+  ctx.fillStyle = 'white'; ctx.font = '13px system-ui';
+  ctx.fillRect(origin[0]-4,origin[1]-4,8,8);
+  ctx.fillText('Camera',origin[0]-24,origin[1]+22);
+  const [u,v,...xyz] = points[selected];
+  document.querySelector('#readout').textContent = 'Pixel ('+[u,v].join(', ')+') → XYZ ('+xyz.map(n=>n.toFixed(3)).join(', ')+') m';
+  document.querySelector('#step').textContent = 'Frame '+(index+1)+' / '+frames.length;
+}
+canvas.onpointerdown = e => {
+  canvas.setPointerCapture(e.pointerId);
+  drag = {x:e.clientX,y:e.clientY,yaw,pitch,moved:false};
+};
+canvas.onpointermove = e => {
+  if (!drag) return;
+  const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+  if (Math.hypot(dx,dy)<4 && !drag.moved) return;
+  drag.moved=true;
+  yaw=drag.yaw+dx*.008;
+  pitch=Math.max(-1.55,Math.min(1.55,drag.pitch+dy*.008));
+  draw();
+};
+canvas.onpointerup = e => {
+  if (drag && !drag.moved) {
+    let best=100;
+    for(const [x,y,,i] of screenPoints) {
+      const d=(e.offsetX-x)**2+(e.offsetY-y)**2;
+      if(d<=best) {best=d; selected=i;}
+    }
+    draw();
+  }
+  drag=null;
+};
+canvas.onpointercancel = () => drag=null;
+canvas.onwheel = e => {
+  e.preventDefault();
+  zoom=Math.max(.4,Math.min(5,zoom*Math.exp(-e.deltaY*.001)));
+  draw();
+};
+function pause() {clearInterval(timer);timer=null;play.textContent='Play';}
+play.onclick = () => {
+  if(timer) return pause();
+  play.textContent='Pause';
+  timer=setInterval(()=>{
+    if(+slider.value===+slider.max) direction=-1;
+    if(+slider.value===0) direction=1;
+    slider.value=+slider.value+direction;
+    draw();
+  },100);
+};
+slider.oninput = () => {pause();draw();};
+document.querySelector('#reset').onclick = reset;
+function resize(){
+  const ratio=window.devicePixelRatio || 1;
+  canvas.width=canvas.clientWidth*ratio;
+  canvas.height=canvas.clientHeight*ratio;
+  ctx.scale(ratio,ratio);
+  draw();
+}
+reset();
+window.onresize=resize;
+resize();
+</script>
+</html>

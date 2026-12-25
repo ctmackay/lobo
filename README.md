@@ -4,9 +4,17 @@
 
 Run `cargo run` with stable Rust from the repository root. Run `cargo test` to check the [lab reference pixels](docs/jetson-robot-plan.md#1-generate-a-tiny-world), invalid depths and an odd-sized frame. No camera or GPU is required.
 
+## Explore and measure
+
+For a touch-friendly demo, open [examples/mobile.html](examples/mobile.html) in a browser. It recreates the same scene in JavaScript without a Rust build. Drag to rotate, tap to select a pixel and press Play.
+
+Run `cargo run --locked --release --example viewer` and open `target/lobo.html` in a browser. The file works offline. Drag to rotate, scroll to zoom and click a point to select a sampled pixel. Play the sequence or scrub from the first frame to the last. The white line follows the same pixel as the visible surface changes. Rust computes the full cloud and exports every fifth row and column for display.
+
+Run `cargo bench --locked --bench depth` for the sequential CPU baseline. See the [measurement notes](docs/coding-checklist.md) before comparing machines.
+
 ## Follow one pixel
 
-[The scene generator](src/main.rs) places a flat box face 1 metre in front of the camera and a wall at 2 metres. The box moves right between frames. Choose a pixel with two arguments.
+[The scene generator](src/synthetic.rs) places a flat box face 1 metre in front of the camera and a wall at 2 metres. The box moves right between frames. Choose a pixel with two arguments.
 
 | Command | First frame | Second frame |
 | --- | --- | --- |

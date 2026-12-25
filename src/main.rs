@@ -1,16 +1,7 @@
-use lobo_depth::{Intrinsics, point_cloud};
-
-const WIDTH: usize = 640;
-const HEIGHT: usize = 480;
-
-fn scene(left: usize) -> Vec<u16> {
-    let mut raw = vec![2000; WIDTH * HEIGHT];
-    for row in raw.chunks_exact_mut(WIDTH).skip(180).take(120) {
-        row[left..left + 100].fill(1000);
-    }
-    raw[0] = 0; // Simulate a missing measurement.
-    raw
-}
+use lobo_depth::{
+    point_cloud,
+    synthetic::{HEIGHT, K, WIDTH, scene},
+};
 
 fn main() -> Result<(), &'static str> {
     let args: Vec<_> = std::env::args().skip(1).collect();
@@ -23,17 +14,11 @@ fn main() -> Result<(), &'static str> {
     if u >= WIDTH || v >= HEIGHT {
         return Err("Pixel outside image. Use x = 0..639 and y = 0..479.");
     }
-    let k = Intrinsics {
-        fx: 500.,
-        fy: 500.,
-        cx: 320.,
-        cy: 240.,
-    };
     let i = v * WIDTH + u;
     println!("Synthetic 640x480 | pixel ({u}, {v}) | 1 raw unit = 1 mm");
     for (frame, left) in [(1, 170), (2, 370)] {
         let raw = scene(left);
-        let points = point_cloud(&raw, WIDTH, 0.001, &k);
+        let points = point_cloud(&raw, WIDTH, 0.001, &K);
         let [x, y, z, valid] = points[i];
         print!("Frame {frame} | box left edge {left} | raw {} | ", raw[i]);
         if valid == 0.0 {

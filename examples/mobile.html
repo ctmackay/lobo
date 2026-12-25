@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lobo · Mobile point cloud</title>
+<style>
+body{margin:1rem auto;padding:0 1rem;max-width:680px;background:#09131b;color:#edf7ff;font:16px system-ui;--viz-series-1:#68cffa;--viz-series-2:#ffb45e}
+.viz-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tabular-nums{font-variant-numeric:tabular-nums}
+.text-small{font-size:14px}
+button{background:#173348;color:inherit;border:0;border-radius:8px;padding:12px;min-height:44px;font:inherit}
+.btn-primary{background:#6fe1c6;color:#082922}
+input{display:block;width:100%;margin:0;min-height:44px;accent-color:#6fe1c6}
+</style>
+<div id="lobo-mobile">
+<h3>Lobo · Point cloud</h3>
+<div class="viz-row text-small"><span style="color:var(--viz-series-1)">● Wall · 2 m</span><span style="color:var(--viz-series-2)">■ Box · 1 m</span></div>
+<canvas class="cursor-interaction" style="width:100%;height:clamp(275px,75vw,400px);display:block;touch-action:none" aria-label="Drag to orbit the cloud. Tap a sample to follow its ray."></canvas>
+<div class="tabular-nums text-small" aria-live="polite" id="xyz"></div>
+<div class="viz-row" style="margin-top:10px">
+<button class="btn btn-primary">Play</button><button class="btn">Reset view</button>
+<label class="form-label tabular-nums" style="flex:1;min-width:106px">Frame <span></span> / 21<input class="form-range" type="range" min="1" max="21" value="1"></label>
+</div>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('lobo-mobile'),q=s=>root.querySelector(s);
+const canvas=q('canvas'),g=canvas.getContext('2d'),range=q('input'),play=q('button'),out=q('#xyz');
+let yaw=.77,tilt=.26,u=420,v=240,timer,drag,points=[],dir=1;
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+ const d=Math.min(3,devicePixelRatio||1);
+ canvas.width=w*d;canvas.height=h*d;g.scale(d,d);
+ const scale=Math.min(w/3.22,h/2.68),c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(tilt),b=Math.sin(tilt);
+ const left=160+10*Number(range.value);
+ const depth=(i,j)=>i>=left&&i<left+100&&j>=180&&j<300?1:2;
+ function project(x,y,z){
+  z-=1.35;const r=z*c-x*s;
+  return [w/2+scale*(x*c+z*s),h/2+scale*(y*a-r*b),r*a+y*b];
+ }
+ const color=n=>getComputedStyle(q('.viz-row span:nth-child('+n+')')).color;
+ const box=color(2),wall=color(1),ink=getComputedStyle(root).color;
+ points=[];
+ for(let j=0;j<480;j+=5)for(let i=0;i<640;i+=5){
+  if(!i&&!j)continue;
+  const z=depth(i,j);
+  points.push([...project((i-320)*z/500,(j-240)*z/500,z),i,j,z]);
+ }
+ points.sort((p,t)=>t[2]-p[2]);
+ for(const [x,y,,i,j,z] of points){
+  g.fillStyle=z===1?box:wall;g.globalAlpha=z===1?1:.69;
+  const size=Math.max(1.2,scale*.011);
+  g.fillRect(x-size/2,y-size/2,size,size);
+ }
+ const z=depth(u,v),xyz=[(u-320)*z/500,(v-240)*z/500,z];
+ const [x,y]=project(...xyz),[ox,oy]=project(0,0,0);
+ g.globalAlpha=1;g.strokeStyle=g.fillStyle=ink;g.lineWidth=1.8;
+ g.beginPath();g.moveTo(ox,oy);g.lineTo(x,y);g.stroke();
+ g.beginPath();g.arc(x,y,7,0,2*Math.PI);g.stroke();
+ g.fillRect(ox-3,oy-3,6,6);g.font='12px system-ui';
+ g.fillText('Camera',Math.max(1,Math.min(w-48,ox-22)),Math.min(h-4,oy+19));
+ q('label span').textContent=range.value;
+ out.textContent='Pixel ('+u+', '+v+') · XYZ ('+xyz.map(n=>n.toFixed(2)).join(', ')+') m';
+}
+function pause(){clearInterval(timer);timer=null;play.textContent='Play';out.setAttribute('aria-live','polite')}
+play.onclick=()=>{
+ if(timer){pause();return}
+ play.textContent='Pause';out.setAttribute('aria-live','off');
+ timer=setInterval(()=>{if(+range.value===21)dir=-1;if(+range.value===1)dir=1;range.value=+range.value+dir;draw()},145);
+};
+range.oninput=()=>{pause();draw()};
+q('button:nth-of-type(2)').onclick=()=>{yaw=.77;tilt=.26;u=420;v=240;draw();};
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,tilt]};
+canvas.onpointermove=e=>{
+ if(!drag)return;
+ const x=e.clientX-drag[0],y=e.clientY-drag[1];
+ if(Math.hypot(x,y)<5)return;
+ drag[4]=true;yaw=drag[2]+x*.012;tilt=Math.max(-1.4,Math.min(1.4,drag[3]+y*.012));draw();
+};
+canvas.onpointerup=e=>{
+ if(drag&&!drag[4]){
+  let min=144;
+  for(const [x,y,,i,j] of points){const dist=(x-e.offsetX)**2+(y-e.offsetY)**2;if(dist<=min){min=dist;u=i;v=j}}
+  draw();
+ }
+ drag=null;
+};
+canvas.onpointercancel=()=>drag=null;
+new ResizeObserver(draw).observe(canvas);
+})();
+</script>
+</html>
